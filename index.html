@@ -105,6 +105,22 @@
 }
 /* print-hierarchy:end */
 </style>
+<style data-paper-lead-style>
+ .paper-spotlight{display:none}
+ @media print {
+  .paper-spotlight{
+   display:block!important;box-sizing:border-box;color:#17232e;
+   background:#edf4f6;border:1pt solid #708591;border-inline-start:3pt solid #1c4861;
+   padding:6pt 9pt;margin:0 0 8pt;break-inside:avoid;font:10.5pt/1.4 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+   print-color-adjust:exact;-webkit-print-color-adjust:exact;overflow-wrap:anywhere;
+  }
+  body>.paper-spotlight{max-width:100%;margin-inline:0}
+  .paper-spotlight h2{font-size:13pt;color:#1c4861;margin:0 0 3pt;break-after:avoid}
+  .paper-spotlight p{margin:2pt 0;color:#17232e}
+  .paper-spotlight small{display:block;color:#3a4755;margin-top:3pt;font-size:8.5pt}
+  .paper-spotlight b{font-weight:750}
+ }
+ </style>
 </head><body><a class="skip" href="#main">跳到主要內容</a><header><div class="brand"><span class="mark">TB</span><strong>結核病臨床導航</strong></div><div class="views" aria-label="主要功能" role="tablist"><button role="tab" data-view="assess" class="view-tab">臨床評估</button><button role="tab" data-view="cases" class="view-tab">示範病例<small>18</small></button><button role="tab" data-view="quiz" class="view-tab">自我測驗<small>40</small></button><button role="tab" data-view="map" class="view-tab">心智圖<small>15</small></button><button role="tab" data-view="sources" class="view-tab">指引來源</button></div></header>
 <div id="view-assess" class="view" role="tabpanel"><div class="shell"><nav aria-label="診療步驟"><div id="steps"></div><div class="nav-foot"><button id="print">列印摘要</button><button id="reset">清除重填</button><p>指引查核：2026-11-10<br>WHO・ATS／CDC／ERS／IDSA</p></div></nav><main id="main"><div class="demo-bar" id="demo-bar" hidden><span id="demo-name"></span><button id="demo-back" class="link-btn">換一個病例</button></div><p class="note" id="case-teaching" hidden></p><div id="mini-status" aria-live="polite"></div><div id="alerts"></div><div id="panels"></div><div class="pager"><button id="prev">← 上一步</button><span id="position"></span><button class="primary" id="next">下一步 →</button></div></main><aside aria-label="即時評估"><h2>即時評估</h2><p id="rail-dx" aria-live="polite"></p><h3>下一步採檢</h3><div id="rail-next"></div><h3>療程定位</h3><p id="rail-rx"></p><div id="rail-missing"></div></aside></div></div>
 <div id="view-cases" class="view page" role="tabpanel" hidden><div class="page-head"><h2>示範病例</h2><p class="lead">18例虛構教學病例，依難度分組。點選後載入「臨床評估」，可逐欄修改觀察結果變化。</p></div><div id="cases"></div><p class="note">載入會取代目前表單；不含可識別病人資料。</p></div>
@@ -471,4 +487,48 @@ document.querySelector('#map-expand').onclick=()=>document.querySelectorAll('#mi
 document.querySelector('#map-search').oninput=e=>{const q=e.target.value.trim().toLowerCase();let n=0;document.querySelectorAll('#mindmap .mind-branch').forEach(b=>{let hit=false;b.querySelectorAll('.mind-sub').forEach(sb=>{let subHit=false;sb.querySelectorAll('li').forEach(li=>{const m=!q||li.textContent.toLowerCase().includes(q)||sb.querySelector('summary').textContent.toLowerCase().includes(q)||b.querySelector('summary').textContent.toLowerCase().includes(q);li.hidden=!m;li.classList.toggle('hit',!!q&&m);if(m){subHit=true;if(q)n++}});sb.hidden=!subHit;sb.open=!!q&&subHit;hit=hit||subHit});b.hidden=!hit;b.open=!!q&&hit});document.querySelectorAll('#mindmap .map-group').forEach(g=>g.hidden=!g.querySelector('.mind-branch:not([hidden])'));document.querySelector('#map-count').textContent=q?(n?`找到${n}項相關內容`:'沒有符合的內容'):''};
 document.querySelector('#map-collapse').onclick=()=>document.querySelectorAll('#mindmap details').forEach(d=>d.open=false);
 if(!document.querySelector('#view-quiz').hidden)renderQuiz();
-</script></body></html>
+</script><script data-paper-lead-rules>
+ (() => {
+  const config={"file":"index.html","scope":"#print-summary","locked":true,"rows":[["診斷","#diagnosis-output h2, #diagnosis-output h3"],["治療重點","#treatment-output h2, #treatment-output h3"],["警示","#print-summary .mini-alert"]]};
+  const wraps = '#paper-spotlight';
+  const clear=()=>document.querySelector(wraps)?.remove();
+  const normalize=s=>String(s).replace(/\s+/g,' ').trim();
+  function shown(node,root,locked){
+   for(let cur=node;cur&&cur!==root;cur=cur.parentElement){
+    if(cur.hidden||cur.getAttribute('aria-hidden')==='true'||cur.style.display==='none'||cur.classList.contains('empty')||cur.classList.contains('d-none'))return false;
+    if(!locked){const st=getComputedStyle(cur);if(st.display==='none'||st.visibility==='hidden')return false;}
+   }
+   return !!node?.isConnected;
+  }
+  function prepare(){
+   clear();
+   const root=config.scope?document.querySelector(config.scope):document.body;
+   if(!root||(!config.locked&&!shown(root,document.documentElement,false)))return;
+   if(config.guard&&!config.guard.some(sel=>[...root.querySelectorAll(sel)].some(n=>shown(n,root,config.locked))))return;
+   const rows=[];let size=0;
+   for(const [label,selector] of config.rows){
+    const values=[...new Set([...root.querySelectorAll(selector)]
+      .filter(n=>shown(n,root,config.locked))
+      .map(n=>normalize(n.innerText||n.textContent))
+      .filter(t=>t&&t.length<=220&&!/^(?:[-—–.]+|待輸入|待填寫|未填|未評估|尚未產生報告。?)$/.test(t)&&!/^(?:請(?:先)?輸入|尚未填寫|尚未評估)/.test(t)))];
+    const joined=values.join('；');
+    if(joined&&joined.length<=250&&size+joined.length<=550){ rows.push([label,joined]);size+=joined.length; }
+   }
+   if(!rows.length)return;
+   const panel=document.createElement('aside');panel.className='paper-spotlight';panel.id='paper-spotlight';
+   const head=document.createElement('h2');head.textContent='列印重點';panel.append(head);
+   for(const [label,value] of rows){
+    const p=document.createElement('p'),b=document.createElement('b');
+    b.textContent=label+'：';p.append(b,document.createTextNode(value));panel.append(p);
+   }
+   const note=document.createElement('small');note.textContent='摘自本頁既有結果；完整判讀與限制見下方。';panel.append(note);
+   const title=[...root.querySelectorAll(config.title||':scope > h1,:scope > .print-header,:scope > .print-head,:scope > header')].find(n=>n.parentElement===root&&shown(n,root,config.locked));
+   if(title)title.after(panel);else root.prepend(panel);
+  }
+  const wire=()=>window.addEventListener('beforeprint',prepare);
+  if(document.readyState==='complete')wire();else window.addEventListener('load',wire,{once:true});
+  window.addEventListener('afterprint',clear);
+  window.addEventListener('pagehide',clear);
+ })();
+ </script>
+</body></html>
